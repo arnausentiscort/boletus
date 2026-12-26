@@ -60,9 +60,6 @@ const onEs=async u=>`data/t/${/^data\/(llocs|diari|rutes)\.json$/.test(u)?'v':/^
 const passa=async(b,St)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new St('gzip'))).arrayBuffer());
 async function obreB(b,u){const d=new Uint8Array(await S.decrypt({name:'AES-GCM',iv:b.subarray(0,12)},K.aes,b.subarray(12))),z=d.indexOf(0,1);
   if(new TextDecoder().decode(d.subarray(1,z))!==u)throw new Error('fitxer canviat');return d[0]?passa(d.subarray(z+1),DecompressionStream):d.subarray(z+1)}
-async function tancaB(cos,u){const gz=/\.(json|bin)$/.test(u)&&'CompressionStream' in window;if(gz)cos=await passa(cos,CompressionStream);
-  const n=enc(u),d=new Uint8Array(n.length+2+cos.length),iv=crypto.getRandomValues(new Uint8Array(12));d[0]=gz?1:0;d.set(n,1);d.set(cos,n.length+2);
-  const c=new Uint8Array(await S.encrypt({name:'AES-GCM',iv},K.aes,d)),o=new Uint8Array(12+c.length);o.set(iv);o.set(c,12);return o}
 async function baixaPriv(u,ms){const r=await tfetch(await onEs(u),{},ms);if(!r.ok)throw new Error(u+' '+r.status);return obreB(new Uint8Array(await r.arrayBuffer()),u)}
 // Fotos: s'obren quan s'han de veure i es queden a la memòria mentre l'app és oberta
 const FURL={};const fotoUrl=u=>FURL[u]||(FURL[u]=baixaPriv(u,60000).then(b=>FURL[u]=URL.createObjectURL(new Blob([b],{type:/png$/.test(u)?'image/png':'image/jpeg'}))).catch(e=>{delete FURL[u];throw e}));
@@ -464,13 +461,13 @@ const AVIS_TEMA=PREFS.tema||'';
 
 /* ---------- DIARI: les sortides, de la més nova a la més antiga, amb fotos i amb qui hi vau anar ----------
    Les fotos i "amb qui" són a data/diari.json i data/fotos/ (tancats amb la contrasenya).
-   Des del mòbil es poden pujar amb una clau de GitHub que només es desa en aquell mòbil. */
+   Des del mòbil es pugen soles al servidor de casa, que ho tanca i ho publica. */
 const qTxt=(k,n)=>{const[u1,u2]=SPECIES[k].u;return n==null?'alguns '+u2:n===0?'cap '+u1:n===1?'1 '+u1:`${n} ${u2}`};
 // una sortida per número (les d'aquest mòbil) o per id (també les pujades)
 const getRec=v=>v==null?null:/^\d+$/.test(v)?RECS[+v]:(RECS.find(r=>r.id===v)||RUTES.find(r=>r.id===v)||null);
-let dEdit=null,ghOpen=false,cuaMsg='';
-/* Fotos: primer es desen al mòbil (IndexedDB) i surten de seguida, també sense cobertura. Només si hi ha la clau de GitHub
-   s'apunten a la cua per pujar-les; la cua es torna a provar sola quan torna la connexió. Res s'esborra del mòbil fins que
+let dEdit=null,cuaMsg='';
+/* Fotos: primer es desen al mòbil (IndexedDB) i surten de seguida, també sense cobertura, i
+   s'apunten a la cua per pujar-les al servidor de casa; la cua es torna a provar sola quan torna la connexió. Res s'esborra del mòbil fins que
    la foto ja surt al diari publicat. */
 let FLOC=[],AMBL=store.get('amb',{}),CUA=store.get('cua',[]);
 async function carregaFotos(){try{FLOC=(await DB.fotos())||[]}catch(e){FLOC=[]}
@@ -480,15 +477,12 @@ const fotosDe=k=>((DIARI[k]||{}).fotos||[]).map(p=>({src:p})).concat(FLOC.filter
 const ambDe=k=>AMBL[k]!=null?AMBL[k]:(DIARI[k]||{}).amb||'';
 const saveCua=()=>store.set('cua',CUA);
 const alaCua=op=>{CUA.push(op);saveCua();buidaCua()};
-/* GitHub: llegir i escriure fitxers del repositori de l'app */
-const GH={repo:'arnausentiscort/boletus',tok:()=>store.get('ghtok',''),
-  h(){return{Authorization:'Bearer '+this.tok(),Accept:'application/vnd.github+json'}},
-  async url(p){return `https://api.github.com/repos/${this.repo}/contents/${await onEs(p)}`},   // aquí només es pugen coses tancades
-  async get(p){const r=await fetch(`${await this.url(p)}?ref=main&t=${Date.now()}`,{headers:this.h(),cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('GitHub '+r.status);return r.json()},
-  async put(p,cos,sha){const r=await fetch(await this.url(p),{method:'PUT',headers:this.h(),body:JSON.stringify(Object.assign({message:'Dades',content:b64(await tancaB(cos,p)),branch:'main'},sha?{sha}:{}))});if(!r.ok)throw new Error('GitHub '+r.status);return r.json()},
-  // canvia un JSON del repositori; si algú l'ha tocat alhora, es torna a llegir i es repeteix
-  async edit(p,fn){for(let i=0;;i++){const g=await this.get(p),cur=g?JSON.parse(new TextDecoder().decode(await obreB(u8(g.content),p))):null;
-    try{return await this.put(p,enc(JSON.stringify(fn(cur),null,1)+'\n'),g&&g.sha)}catch(e){if(i>=2)throw e}}}};
+/* El servidor de casa: rep fotos, noms i sortides, ho tanca i ho publica. La clau de la porta surt de la contrasenya de la família: no cal escriure'n cap altra */
+const SRV={url:'https://servidor.tail323dd7.ts.net/boletus',
+  async envia(o){this.k=this.k||[...new Uint8Array(await crypto.subtle.sign('HMAC',K.nom,enc('boletus-servidor')))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    const r=await tfetch(this.url,{method:'POST',headers:{Authorization:'Bearer '+this.k,'Content-Type':'application/json'},body:JSON.stringify(o)},90000);
+    if(!r.ok){const e=new Error('servidor '+r.status);e.codi=r.status;throw e}return r.json()}};
+try{localStorage.removeItem('rc3-ghtok')}catch(e){}   // la clau de GitHub d'abans ja no serveix per a res
 // foto a 1600 px en JPEG: pesa poc i perd les dades amagades (com el GPS)
 async function shrink(f){const u=URL.createObjectURL(f);try{const im=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=u});
   const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
@@ -497,31 +491,33 @@ async function addPhotos(key,files){
   const[d,site]=key.split('|');let be=0;
   for(const f of files){try{const url=await shrink(f),x={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),key,url,t:Date.now(),path:null};
       try{await DB.foto(x);be++}catch(e){avis("La foto es veu, però aquest mòbil no l'ha pogut desar. No l'esborris de la galeria.",'mal')}
-      FLOC.push(x);if(GH.tok())CUA.push({t:'foto',id:x.id,key})}
+      FLOC.push(x);CUA.push({t:'foto',id:x.id,key})}
     catch(e){avis("Aquesta foto no s'ha pogut obrir.",'mal')}}
   saveCua();renderDiari();if(be)avis(be===1?'Foto desada al mòbil':`${be} fotos desades al mòbil`);demanaPersistencia();buidaCua()}
 function saveAmb(key,txt){AMBL[key]=txt;store.set('amb',AMBL);dEdit=null;
-  if(GH.tok()){CUA=CUA.filter(o=>!(o.t==='amb'&&o.key===key));alaCua({t:'amb',key,txt})}renderDiari()}
+  CUA=CUA.filter(o=>!(o.t==='amb'&&o.key===key));alaCua({t:'amb',key,txt});renderDiari()}
 // Puja el que hi ha pendent, d'un en un. Si falla la connexió, es queda a la cua.
 let cuaViva=false;
 async function buidaCua(){
-  if(cuaViva||!CUA.length||!GH.tok()||navigator.onLine===false)return;cuaViva=true;
+  if(cuaViva||!CUA.length||navigator.onLine===false)return;cuaViva=true;cuaMsg='';let no=0;
   try{while(CUA.length){const o=CUA[0];
-      if(o.t==='foto'){const f=FLOC.find(x=>x.id===o.id);
-        if(f){const[d,site]=f.key.split('|');
-          if(!f.pujada){const p=`data/fotos/${d}-${site}-${f.id}.jpg`;if(!await GH.get(p))await GH.put(p,u8(f.url.split(',')[1]));f.pujada=p;await DB.foto(f).catch(()=>{})}
-          await GH.edit('data/diari.json',c=>{c=c||{};const e=c[f.key]=c[f.key]||{fotos:[],amb:''};e.fotos=e.fotos||[];if(!e.fotos.includes(f.pujada))e.fotos.push(f.pujada);return c});
-          f.path=f.pujada;await DB.foto(f).catch(()=>{})}}
-      else if(o.t==='amb')await GH.edit('data/diari.json',c=>{c=c||{};const e=c[o.key]=c[o.key]||{fotos:[],amb:''};e.amb=o.txt;return c});
-      else if(o.t==='visita')await GH.edit('data/llocs.json',d=>{d.visits=d.visits||[];if(!d.visits.some(v=>vKey(v)===vKey(o.v)))d.visits.push(o.v);return d});
-      CUA=CUA.filter(x=>x!==o);saveCua()}
-    cuaMsg=''}
-  catch(e){if(/40[13]/.test(e.message)){store.set('ghtok','');cuaMsg='La clau de GitHub ja no val. Posa-la un altre cop: no s\'ha perdut res.'}else cuaMsg='Es pujarà sol quan hi hagi connexió.'}
+      try{
+        if(o.t==='foto'){const f=FLOC.find(x=>x.id===o.id);if(f){f.path=(await SRV.envia({t:'foto',id:f.id,key:f.key,foto:f.url.split(',')[1]})).path;await DB.foto(f).catch(()=>{})}}
+        else if(o.t==='amb')await SRV.envia({t:'amb',key:o.key,txt:o.txt});
+        else if(o.t==='visita'){await SRV.envia({t:'visita',v:o.v});const v=propies.find(v=>vKey(v)===vKey(o.v));if(v){v.pujada=1;saveVisits()}}
+      }catch(e){if(e.codi!==422&&e.codi!==413)throw e;no++}   // això no ho voldrà mai: es queda al mòbil i no encalla la resta
+      CUA=CUA.filter(x=>x!==o);saveCua()}}
+  catch(e){cuaMsg=e.codi===401?'El servidor de casa no reconeix aquest mòbil. No s\'ha perdut res: avisa l\'Arnau.':'Es pujarà sol quan hi hagi connexió amb el servidor de casa.'}
+  if(no)cuaMsg=(no===1?'Una cosa no s\'ha pogut':no+' coses no s\'han pogut')+' pujar i es queda en aquest mòbil. '+cuaMsg;
   cuaViva=false;if(screen==='diari'&&!dEdit)renderDiari()}
+// El que es va apuntar abans que hi hagués servidor: només es puja si ho demanes
+const vells=()=>({f:FLOC.filter(f=>!f.path&&!CUA.some(o=>o.id===f.id)),v:propies.filter(v=>!v.pujada&&!CUA.some(o=>o.v&&vKey(o.v)===vKey(v)))});
+function pujaVells(){const{f,v}=vells();CUA.push(...f.map(f=>({t:'foto',id:f.id,key:f.key})),...v.map(v=>({t:'visita',v})),
+    ...Object.keys(AMBL).filter(k=>AMBL[k]!==((DIARI[k]||{}).amb||'')&&!CUA.some(o=>o.t==='amb'&&o.key===k)).map(k=>({t:'amb',key:k,txt:AMBL[k]})));saveCua();renderDiari();buidaCua()}
 addEventListener('online',()=>buidaCua());
 // Es demana al navegador que no esborri les dades de l'app si el mòbil va just de memòria
 let persDem=false;function demanaPersistencia(){if(persDem||!navigator.storage||!navigator.storage.persist)return;persDem=true;navigator.storage.persist().catch(()=>{})}
-/* Còpia de seguretat: un fitxer amb tot el que només és en aquest mòbil (mai la clau de GitHub) */
+/* Còpia de seguretat: un fitxer amb tot el que només és en aquest mòbil (mai la contrasenya) */
 async function copiaFes(){
   const c={app:'boletus',v:1,fet:new Date().toISOString(),visits:propies,recs:RECS,extra:store.get('extra',[]),zones,amb:AMBL,qui:store.get('qui',''),fotos:FLOC};
   await comparteix(new File([JSON.stringify(c)],`boletus-copia-${dstr(TODAY)}.json`,{type:'application/json'}),'Còpia de Boletus');store.set('copia',TODAY);if(screen==='diari')renderDiari()}
@@ -535,16 +531,6 @@ async function copiaPosa(f){let c;try{c=JSON.parse(await f.text());if(c.app!=='b
 async function comparteix(f,titol){
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:titol});return}catch(e){if(e.name==='AbortError')return}}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-function ghCard(){return `<div class="card how" id="ghcard"><h3>Clau per pujar fotos</h3>
-   <p class="small">Sense clau, les fotos es queden en aquest mòbil. Amb la clau, es pugen al diari de la família, tancades: <b>només les veu qui té la contrasenya</b>. La clau es queda només en aquest mòbil.</p>
-   <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:14.5px">
-     <li>Obre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">aquesta pàgina de GitHub</a> (amb el teu compte).</li>
-     <li>Nom: <b>boletus mòbil</b>. Caducitat: la que vulguis.</li>
-     <li><b>Repository access</b> → <b>Only select repositories</b> → <b>boletus</b>.</li>
-     <li><b>Permissions</b> → <b>Contents</b> → <b>Read and write</b>.</li>
-     <li><b>Generate token</b>, copia-la i enganxa-la aquí.</li></ol>
-   <form class="namef" id="ghf"><input id="ghi" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Clau de GitHub" required><button class="btn">Desa</button></form>
-   <p class="small" id="ghm"></p></div>`}
 // Portada de la sortida: ortofoto de l'ICGC (CC BY 4.0: es pot desar; la d'Esri, no) amb la ruta i els bolets dibuixats (es fa un cop i es desa)
 const THB={},dot=(g,x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=c;g.fill();g.lineWidth=2.5;g.strokeStyle='#fff';g.stroke()};
 async function satThumb(r,W,H){
@@ -616,28 +602,25 @@ function renderDiari(){
        ${o.notes.length?`<p class="nt">${o.notes.map(esc).join(' ')}</p>`:''}
        ${r&&r.imsg?`<p class="small" style="color:var(--soon)">${esc(r.imsg)}</p>`:''}
        ${dEdit===key?`<form class="namef" data-ambf="${key}"><input value="${esc(X.amb||'')}" maxlength="120" placeholder="Els noms, separats per comes" aria-label="Amb qui hi vau anar"><button class="btn">Desa</button></form>`:''}
-       ${(n=>n?`<p class="small nomes">${ico('foto',18)}${n===1?'1 foto':n+' fotos'} només en aquest mòbil${GH.tok()?': es pujaran soles':''}</p>`:'')(F.filter(f=>f.loc).length)}
+       ${(n=>n?`<p class="small nomes">${ico('foto',18)}${n===1?'1 foto':n+' fotos'} encara només en aquest mòbil</p>`:'')(F.filter(f=>f.loc).length)}
        <div class="memact"><button class="linkbtn" data-addph="${key}">${ico('foto',18)}Fotos</button>${dEdit===key?'':`<button class="linkbtn" data-ambed="${key}">${ico('gent',18)}Amb qui</button>`}<span class="spacer"></span>${r?menu:s?`<button class="linkbtn" data-open="${s.id}" data-from="diari">${esc(s.name)}</button>`:''}</div></article>`}).join('')||'<p class="sub">Encara no hi ha cap sortida.</p>'}</div>
    ${encertaHtml()}
    ${copiaCard()}
-   ${ghOpen?ghCard():''}
    <input type="file" id="phin" accept="image/*" multiple hidden><input type="file" id="copin" accept=".json,application/json" hidden>`;
   $('#copin').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)copiaPosa(f)};
   $('#s-diari').querySelectorAll('[data-tid]').forEach(el=>{const r=getRec(el.dataset.tid);if(r)satThumb(r,360,250).then(u=>{if(u&&el.isConnected)el.innerHTML=`<img alt="" src="${u}">`})});
-  const gf=$('#ghf');if(gf)gf.onsubmit=async ev=>{ev.preventDefault();const t=$('#ghi').value.trim();store.set('ghtok',t);$('#ghm').textContent='Comprovant…';
-    try{await GH.get('data/llocs.json');ghOpen=false;FLOC.filter(f=>!f.path&&!CUA.some(o=>o.id===f.id)).forEach(f=>CUA.push({t:'foto',id:f.id,key:f.key}));propies.forEach(v=>{if(!CUA.some(o=>o.v&&vKey(o.v)===vKey(v)))CUA.push({t:'visita',v})});saveCua();renderDiari();buidaCua()}catch(e){store.set('ghtok','');$('#ghm').textContent='Aquesta clau no funciona. Mira que tingui Contents: Read and write al repositori boletus.'}};
   bindRecForm();
   $('#s-diari').querySelectorAll('[data-ambf]').forEach(f=>f.onsubmit=ev=>{ev.preventDefault();saveAmb(f.dataset.ambf,f.querySelector('input').value.trim())});
   const fi=$('#phin');fi.onchange=()=>{const k=fi.dataset.key;if(k&&fi.files.length)addPhotos(k,[...fi.files]);fi.value=''}}
 // Apuntar una sortida sense haver gravat res: es tria el lloc i s'obre el formulari
 function apuntaCard(){return `<details class="apunta"><summary>${ico('mes',20)}Apunta una sortida sense gravar-la</summary><p class="small">On heu anat? Els dies sense res també s'apunten: són els que més ajuden a afinar.</p>
    <div class="chips">${SITES.filter(s=>SHOW.some(k=>spOf(s).includes(k))).map(s=>`<button class="opt" data-apunta="${s.id}">${esc(s.name)}</button>`).join('')}</div></details>`}
-function copiaCard(){const n=CUA.length,loc=propies.length+RECS.length+FLOC.filter(f=>!f.path).length;
+function copiaCard(){const n=CUA.length,ve=vells(),nv=ve.f.length+ve.v.length;
   return `<section class="copia"><h2>Que no es perdi res</h2>
-   <p>${loc?'El que has apuntat i les fotos noves són en aquest mòbil. Desa’n una còpia al Drive o a Fitxers de tant en tant.':'Aquí encara no hi ha res que només sigui en aquest mòbil.'}${n?` ${n===1?'Hi ha 1 cosa':`Hi ha ${n} coses`} per pujar al diari compartit.`:''}</p>
+   <p>Les fotos i les sortides es pugen soles al diari de la família. Les rutes que graves es queden en aquest mòbil: desa’n una còpia de tant en tant.${n?` ${n===1?'Falta 1 cosa':`Falten ${n} coses`} per pujar.`:''}</p>
    ${cuaMsg?`<p class="small">${esc(cuaMsg)}</p>`:''}
-   <div class="acts"><button class="btn ghost" data-copiafes>${ico('desa',20)}Desa una còpia</button><button class="btn ghost" data-copiaposa>${ico('baixa',20)}Recupera una còpia</button>${n&&GH.tok()?`<button class="btn ghost" data-cua>Puja-ho ara</button>`:''}</div>
-   <button class="linkbtn" data-goclau>${GH.tok()?'Canvia la clau per pujar fotos':'Puja les fotos al diari compartit'}</button></section>`}
+   ${nv&&!n?`<p>${nv===1?'Hi ha 1 cosa d’abans que només és':`Hi ha ${nv} coses d’abans que només són`} en aquest mòbil.</p><button class="btn" data-vells>${ico('desa',20)}Puja-ho al diari de la família</button>`:''}
+   <div class="acts"><button class="btn ghost" data-copiafes>${ico('desa',20)}Desa una còpia</button><button class="btn ghost" data-copiaposa>${ico('baixa',20)}Recupera una còpia</button>${n?`<button class="btn ghost" data-cua>Puja-ho ara</button>`:''}</div></section>`}
 function lightbox(key,i){const F=fotosDe(key);if(!F.length)return;let n=i;const abans=document.activeElement;
   const el=document.createElement('div');el.className='lbox';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Fotos de la sortida');
   const tanca=()=>{removeEventListener('keydown',tecla);el.remove();document.body.classList.remove('no-scroll');abans&&abans.focus&&abans.focus()};
@@ -1854,7 +1837,7 @@ document.addEventListener('click',e=>{
   const au=e.target.closest('[data-apunta]');if(au){const s=SITES.find(x=>x.id===au.dataset.apunta);if(!spOf(s).includes(SP))setSpecies(spOf(s).find(k=>SHOW.includes(k)));const now=new Date();openSite(s.id,'diari');form={d:dstr(TODAY),n:0,h:'',est:[],nota:''};renderFitxa();$('#s-fitxa .sheet').scrollIntoView({block:'start'});return}
   if(e.target.closest('[data-copiafes]')){copiaFes();return}
   if(e.target.closest('[data-copiaposa]')){$('#copin').click();return}
-  if(e.target.closest('[data-goclau]')){ghOpen=!ghOpen;renderDiari();if(ghOpen)$('#ghcard').scrollIntoView({block:'center'});return}
+  if(e.target.closest('[data-vells]')){pujaVells();return}
   if(e.target.closest('[data-cua]')){buidaCua();return}
   if(e.target.closest('[data-refresca]')){refresca(true);return}
   if(e.target.closest('[data-wake]')){wakeWant=!wakeWant;store.set('wake',wakeWant);wakeMsg='';e.target.closest('[data-wake]').setAttribute('aria-pressed',wakeWant);wakeSet(wakeWant);return}
@@ -1881,7 +1864,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-newvisit]')){const now=new Date();form={d:dstr(TODAY),n:0,h:`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,est:[],nota:''};renderFitxa();return}
   if(e.target.closest('[data-cancel]')){form=null;renderFitxa();return}
   if(e.target.closest('[data-save]')){const nv={d:$('#fdate').value||dstr(TODAY),site:cur.id,sp:SP,n:form.n,h:$('#fh').value,est:form.est,nota:$('#fnota').value.trim()};propies.push(nv);const be=saveVisits();demanaPersistencia();
-    if(GH.tok())alaCua({t:'visita',v:nv});if(be)avis('Sortida desada');form=null;renderFitxa();return}
+    alaCua({t:'visita',v:nv});if(be)avis('Sortida desada');form=null;renderFitxa();return}
   const dv=e.target.closest('[data-delvis]');if(dv){const k=propies.findIndex(v=>vKey(v)===dv.dataset.delvis);if(k<0)return;const v=propies.splice(k,1)[0],cua0=CUA;CUA=CUA.filter(o=>!(o.v&&vKey(o.v)===vKey(v)));saveCua();saveVisits();renderFitxa();
     avis('Sortida esborrada','','Desfés',()=>{propies.push(v);CUA=cua0;saveCua();saveVisits();if(screen==='fitxa')renderFitxa()});return}
   if(e.target.closest('[data-showmap]')){const s=cur;L1.moved=true;show('mapa');setTimeout(()=>{map.invalidateSize();map.setView([s.lat,s.lng],15);pinCard(s)},60);return}
