@@ -468,21 +468,7 @@ h2.h2{font:700 20px/1.2 var(--f-display);letter-spacing:-.015em;margin:0}
 .lead em{color:inherit;text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:.11em;text-underline-offset:.13em;text-decoration-skip-ink:none}
 .lead2{display:block;font-size:.58em;line-height:1.2;color:var(--muted);font-weight:700;margin-top:6px;letter-spacing:-.01em}
 .intro{padding:6px 0 0}.sub{font-size:16px;margin-top:9px;max-width:60ch}
-/* Sotabosc */
 .va,.va-1,.va-2{display:flex;flex-direction:column;gap:14px;min-width:0}.va{gap:30px}
-.sbw{margin:-10px calc(-1*max(16px,env(safe-area-inset-right,0px))) 0 calc(-1*max(16px,env(safe-area-inset-left,0px)));overflow:hidden}
-.sbz{touch-action:pan-y;cursor:ew-resize;outline-offset:-3px;user-select:none;-webkit-user-select:none}
-.sb{display:block;width:100%;height:auto;overflow:visible}
-.sb-t1{fill:var(--t1)}.sb-t2{fill:var(--t2)}.sb-m{fill:none;stroke:var(--moss);stroke-width:3.5;stroke-linecap:round}
-.sb-g{fill:var(--rain)}.sb-g.f{fill:none;stroke:var(--rain);stroke-width:1.4;opacity:.75}
-.sb-fil{fill:none;stroke:var(--ink);stroke-width:1.4;stroke-dasharray:1 5;stroke-linecap:round;opacity:.65}
-.sb text{font:700 11.5px var(--f-display);fill:var(--ink)}.sb .sb-l{fill:var(--rain);font-size:14px}.sb .sb-f{font-size:13px;paint-order:stroke;stroke:var(--t2);stroke-width:7px;stroke-linejoin:round}
-.sb-e text{opacity:.8}
-.sb-b .t{fill:#EFE3CF;stroke:var(--nl);stroke-width:.02}.sb-b .c{fill:var(--nf);stroke:var(--nl);stroke-width:.02}.sb-b.n-normal .c{fill:var(--nn)}.sb-b.n-bona .c{fill:var(--nb)}
-.sb-b{background:none}.sb-b path{stroke:var(--bg)!important;stroke-width:.05!important;paint-order:stroke}.sb-c{transition:transform .2s cubic-bezier(.2,.8,.2,1);transform-origin:0 0}.sb-b.prop .sb-c{transform:scale(1.22)}.sb-b.sel .sb-c{transform:scale(1.75)}
-:root[data-species=rov] .sb-b.n-normal .c{fill:#D98A4E}:root[data-species=rov] .sb-b.n-bona .c{fill:#D2601A}:root[data-species=rov] .sb-b.n-fluixa .c{fill:#EBC9A8}:root[data-species=rov] .sb-b .t{fill:#EFC79E}
-.sb-lin{stroke:var(--ink);stroke-width:1.5;fill:none;opacity:.55}.sb-cur circle{fill:var(--ink);stroke:var(--bg);stroke-width:2.5}.sb-mou{transition:transform .16s cubic-bezier(.2,.8,.2,1)}
-@media (prefers-reduced-motion:no-preference){.sb-s{animation:brota .5s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(var(--i)*22ms)}@keyframes brota{from{transform:scale(.25);opacity:0}}}
 .dies{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
 .dies button{display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 6px 11px;min-height:72px;border-radius:16px;border:1.5px solid var(--line);background:var(--surface);font:700 15px/1.15 var(--f-display);color:var(--ink);transition:border-color .15s,background .15s}
 .dies button[aria-pressed=true]{border-color:var(--ink)}
@@ -580,7 +566,7 @@ img[data-p],img.falta{background:var(--surface2)}img.falta{font-size:13px;color:
 /* Ordinador */
 @media (min-width:1000px){.app{max-width:1120px}.tabs nav{max-width:520px}.screen{width:100%}#s-com,#s-plan,#s-ruta,#s-cotxe{max-width:680px;margin:0 auto}
   .fxg{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:start}.fxa+.fxa{padding-top:6px}.mems{display:block;columns:2;column-gap:20px}.mems .mem{break-inside:avoid;margin-bottom:20px}#s-diari .recc,#s-diari .apunta,#s-diari .enc,#s-diari .copia{max-width:560px}
-  #s-llocs .va{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:56px;align-items:start}.sbw{margin:0;border-radius:22px}.lead{font-size:44px}}
+  #s-llocs .va{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:56px;align-items:start}.lead{font-size:44px}}
 
 /* ================= Tardor (26/12/2026) =================
    Els acabats de Reshi (fons de llum, plaques de vidre, barra que flota) amb els colors del bosc a la tardor.
@@ -615,11 +601,10 @@ body{background:none}
   radial-gradient(115% 60% at 100% 78%,var(--clapa-2),transparent 70%),
   radial-gradient(120% 45% at 20% 100%,var(--clapa-3),transparent 72%),var(--bg)}
 /* plaques */
-.card,.mem,.list,.facts,.wk,.recrow,.lastout,.planbtn,.ruta-top,.sun,.spot,.bbtn,.dies button,.sbw,.llocs,.dd{border:0;border-radius:var(--r);background:var(--vidre);box-shadow:var(--placa)}
+.card,.mem,.list,.facts,.wk,.recrow,.lastout,.planbtn,.ruta-top,.sun,.spot,.bbtn,.dies button,.plu,.llocs,.dd{border:0;border-radius:var(--r);background:var(--vidre);box-shadow:var(--placa)}
 .recc{background:var(--vidre)}
 .llocs{overflow:hidden}.lloc{padding:14px 16px}.lloc:first-child{border-top:0}.lloc:last-child{border-bottom:0}
 .dd{padding:13px 16px 7px;min-height:60px}.dd-n{padding-bottom:8px}
-.sbw{margin:0;overflow:hidden}
 .dies button{transition:background .2s,box-shadow .2s,transform .26s var(--surt)}
 .dies button[aria-pressed=true]{background:var(--triat);box-shadow:inset 0 0 0 2px var(--moss),var(--placa)}
 .dies button:active,.lastout:active,.planbtn:active{transform:scale(.985)}
@@ -646,3 +631,16 @@ a{color:var(--moss)}
 #mapcard.msheet{background:var(--surface)} /* damunt del mapa, el vidre no es llegiria */
 @media (prefers-color-scheme:light){.s-go{color:#17562B}}
 @media (prefers-color-scheme:light){#mapcard .btn.ghost{background:var(--surface2);box-shadow:inset 0 0 0 1px var(--line)}}
+/* On ha plogut */
+.plu-f{opacity:.6}.plu{overflow:hidden}.plu-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:13px 16px 10px}.plu-h h2{font:700 18px var(--f-display)}.plu-h span{font-size:14px;color:var(--muted)}
+.plu-m{position:relative;overflow:hidden;background:var(--surface2);isolation:isolate}.plu-f,.plu-c,.plu-l{position:absolute;inset:0}.plu-f img{position:absolute;display:block;max-width:none}
+.plu-c{width:100%;height:100%;opacity:.72;mix-blend-mode:multiply}
+.plu-p{position:absolute;width:10px;height:10px;margin:-7px 0 0 -7px;border:2px solid #fff;border-radius:50%;background:#20180E;box-shadow:0 1px 4px rgba(0,0,0,.4)}.plu-p.si{background:var(--nb)}
+.plu-n{position:absolute;height:44px;padding:8px 0;border:0;background:none}.plu-n span{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;box-sizing:border-box;border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:0 1px 6px rgba(30,16,0,.3);font:700 13px var(--f-display);white-space:nowrap}.plu-n svg,.plu-n img{width:18px;height:18px;margin:0 -2px 0 -4px;flex:none}.plu-n em{font-style:normal;color:var(--rain)}
+.plu-z{position:absolute;right:8px;top:0;height:52px;padding:8px 13px;border:0;background:none;font:700 13px/36px var(--f-display);color:var(--ink)}.plu-z{z-index:1}.plu-z::before{content:"";position:absolute;z-index:-1;inset:8px 0;border-radius:18px;background:var(--surface);box-shadow:0 1px 6px rgba(30,16,0,.3)}
+.plu-a{position:absolute;right:0;bottom:0;padding:2px 8px;border-radius:8px 0 0;background:var(--surface);color:var(--muted);font-size:11px}
+.plu-e{display:flex;align-items:center;gap:5px;padding:11px 16px 0;font-size:13px;color:var(--muted)}.plu-e i{width:22px;height:11px;border-radius:4px}.plu-e span{margin-right:7px;white-space:nowrap}
+.b0{background:#BED9F1}.b1{background:#8CBBE6}.b2{background:#5492D1}.b3{background:#2565AE}.b4{background:#103873}
+.plu-t{padding:9px 16px 0;font-size:15.5px}
+.plu-d{display:flex;gap:3px;margin:12px 16px 15px;padding:3px;border-radius:23px;background:var(--tou);box-shadow:var(--vv)}.plu-d button{flex:1;min-height:44px;border:0;border-radius:20px;background:none;font:600 14.5px var(--f-body);color:var(--muted)}.plu-d button[aria-pressed=true]{background:var(--triat);color:var(--ink);box-shadow:0 1px 4px rgba(40,22,0,.2)}
+@media (prefers-color-scheme:dark){.plu-f{filter:invert(.88) sepia(.25)}.plu-c{mix-blend-mode:normal;opacity:.68}.b0{background:#2D5276}.b1{background:#346CA4}.b2{background:#4E92D4}.b3{background:#8BC0F0}.b4{background:#D6EAFD}}

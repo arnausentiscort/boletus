@@ -351,16 +351,17 @@ const perNota=(a,b,d)=>(dayV(b,d)||0)-(dayV(a,d)||0)||historia(b)-historia(a);
 function leadOf(list){
   const go=list.filter(s=>s.state==='go').sort((a,b)=>mai(a)-mai(b)||perNota(a,b,TODAY));
   const soon=list.filter(s=>s.state==='soon').sort((a,b)=>mai(a)-mai(b)||a.win.peak-b.win.peak||perNota(a,b,a.win.peak));
-  if(go.length){const b=go[0],v=dayV(b,TODAY),p=b.win.peak;return{site:b,day:TODAY,h:nNom(v)==='bona'?`Avui és bon dia ${aLloc(b.name)}`:`Avui n'hi pot haver ${aLloc(b.name)}`,
+  const nq=SPECIES[SP].nom.toLowerCase();
+  if(go.length){const b=go[0],v=dayV(b,TODAY),p=b.win.peak;return{site:b,day:TODAY,h:nNom(v)==='bona'?`Avui és bon dia de ${nq} ${aLloc(b.name)}`:`Avui hi pot haver ${nq} ${aLloc(b.name)}`,
     s:p>TODAY?`${(dayV(b,p)||0)>v?'Encara millor':'El millor dia,'} ${p===TODAY+1?'demà':wdl(p)}`:b.win.b>TODAY?`Fins ${b.win.b===TODAY+1?'demà':'al '+wdl(b.win.b)+' '+D(b.win.b).getUTCDate()}`:'És l’últim dia'}}
-  if(soon.length){const b=soon[0],p=b.win.peak;return{site:b,day:p,h:`${cap1(p===TODAY+1?'demà':wdl(p)+' '+D(p).getUTCDate())}, ${aLloc(b.name)}`,
+  if(soon.length){const b=soon[0],p=b.win.peak;return{site:b,day:p,h:`${SPECIES[SP].nom}: ${p===TODAY+1?'demà':wdl(p)+' '+D(p).getUTCDate()}, ${aLloc(b.name)}`,
     s:`D'aquí a ${p-TODAY} ${p-TODAY===1?'dia':'dies'}${b.win.prov?(RULE.maxT!=null?', si no fa fred ni calor':', si no fa fred'):''}`}}
   if(DADES.vell>NOSE&&!DADES.error&&navigator.onLine!==false)return{site:null,nose:true,h:'Mirant la pluja…',s:'Un moment.'};
   if(DADES.vell>NOSE)return{site:null,nose:true,h:'No sé què ha plogut',s:`${pluTxt().replace(/\.$/,'')}. Obre l'app un moment amb cobertura i ho miro.`};
   const s0=list[0],nm=SPECIES[SP].nom.toLowerCase(),wk=list.find(x=>x.weak);let t=0;for(let d=TODAY-9;d<=TODAY;d++)t+=rainOn(s0,d)||0;
   if(!mesOk(SP)){const M=SPECIES[SP].forca.mes;let q=1;while(q<12&&!M[(D(TODAY).getUTCMonth()+q)%12+1])q++;
     return{site:null,h:`Ara no és temporada de ${nm}`,s:`Comencen a sortir ${MESDE[(D(TODAY).getUTCMonth()+q)%12]}; els millors mesos són ${Object.keys(M).filter(m=>M[m]>=.9).map(m=>MESOS_C[m]).join(' i ')}.`}}
-  return{site:null,h:'Ara no val la pena',s:s0.cold?`Va ploure el ${fmt(s0.cold.t1)}, però després ha fet ${s0.cold.hot?'massa calor':'fred'}.`
+  return{site:null,h:`Ara no val la pena buscar ${nm}`,s:s0.cold?`Va ploure el ${fmt(s0.cold.t1)}, però després ha fet ${s0.cold.hot?'massa calor':'fred'}.`
     :wk?`Ha plogut, però la tanda seria molt fluixa (${wk.weak.f.v} de 100).`:SP==='rov'?`${Math.round(t)} litres en 10 dies: la terra encara és seca.`:`${Math.round(t)} litres en 10 dies. En calen ${RULE.mm} en ${RULE.span} dies seguits.`}}
 const MESDE=['al gener','al febrer','al març','a l’abril','al maig','al juny','al juliol','a l’agost','al setembre','a l’octubre','al novembre','al desembre'];
 // els llocs amb nota un dia, del millor al pitjor
@@ -368,41 +369,65 @@ const millors=(list,d)=>list.map(s=>[s,dayV(s,d)]).filter(x=>x[1]!=null).sort((a
 const nota=v=>`<b class="nota n-${nNom(v)}">${v}</b>`;
 const diaLlarg=d=>d===TODAY?'Avui':d===TODAY+1?'Demà':cap1(wdl(d))+' '+D(d).getUTCDate();
 
-/* ---- El sotabosc: un tall de terra amb els dies. Sota terra, la pluja que ha caigut; a sobre, els bolets que en surten ---- */
-const SETA={ceps:['M-.17 0C-.27-.12-.2-.42-.13-.56L.13-.56C.2-.42.27-.12.17 0z','M-.48-.5C-.48-.85-.23-1 0-1S.48-.85.48-.5C.3-.41-.3-.41-.48-.5z'],
-  rov:['M-.13 0L-.16-.5 .16-.5 .13 0z','M-.52-.8C-.32-.93-.13-.76 0-.76S.32-.93.52-.8C.45-.55.24-.4 .13-.37L-.13-.37C-.24-.4-.45-.55-.52-.8z']};
-SETA.hiv=SETA.ceps;
-const SB={a:-17,b:9,w:360,h:226,y:112};SB.n=SB.b-SB.a+1;SB.x=d=>(d-TODAY-SB.a+.5)*SB.w/SB.n;
-function sotabosc(list,ref,win){const{w,h,y,n,x}=SB,pas=w/n;let gotes='',bolets=[],eix='',lit='';
-  const alt=r=>Math.min(62,9+Math.sqrt(r)*7.4);let mx=null;
-  for(let q=SB.a;q<=SB.b;q++){const d=TODAY+q,r=rainOn(ref,d),wd=D(d).getUTCDay();
-    if(r!=null&&r>=1){const a=alt(r);gotes+=`<rect class="sb-g${q>0?' f':''}" x="${(x(d)-pas*.32).toFixed(1)}" y="${y+5}" width="${(pas*.64).toFixed(1)}" height="${a.toFixed(1)}" rx="${(pas*.32).toFixed(1)}"/>`;if(q<=0&&(!mx||r>mx.r))mx={r,d,a}}
-    const b=q>=-3?millors(list,d)[0]:null;if(b)bolets.push({d,v:b[1]});
-    if(wd===6&&x(d)>18&&x(d)<w-18)eix+=`<text x="${x(d).toFixed(1)}" y="${h-7}" text-anchor="middle">ds ${D(d).getUTCDate()}</text>`}
-  if(mx&&mx.r>=5)lit=`<text class="sb-l" x="${Math.max(16,Math.min(w-16,x(mx.d))).toFixed(1)}" y="${(y+mx.a+19).toFixed(1)}" text-anchor="middle">${Math.round(mx.r)} l</text>`;
-  // el fil que va de la pluja als bolets que en surten
-  let fil='';if(win&&win.t1!=null&&SP==='ceps'){const x0=x(Math.max(TODAY+SB.a,win.t1)),x1=x(Math.min(TODAY+SB.b,win.peak)),yb=y+86;fil=`<path class="sb-fil" d="M${x0.toFixed(1)} ${y+30}C${x0.toFixed(1)} ${yb+20} ${x1.toFixed(1)} ${yb+20} ${x1.toFixed(1)} ${y+4}"/><text class="sb-f" x="${((x0+x1)/2).toFixed(1)}" y="${yb+3}" text-anchor="middle">${win.peak-win.t1} dies</text>`}
-  const bs=bolets.sort((a,b)=>a.v-b.v).map(b=>{const e=19+b.v*.2,[c,k]=SETA[SP];return`<g class="sb-b n-${nNom(b.v)}" data-d="${b.d}" transform="translate(${x(b.d).toFixed(1)} ${y+3}) scale(${e.toFixed(1)})"><g class="sb-c"><g class="sb-s" style="--i:${b.d-TODAY+3}"><path class="t" d="${c}"/><path class="c" d="${k}"/></g></g></g>`}).join('');
-  return `<svg class="sb" viewBox="0 0 ${w} ${h}" aria-hidden="true">
-    <path class="sb-t1" d="M0 ${y+2}C40 ${y-3} 84 ${y+4} 130 ${y}S222 ${y-3} 268 ${y+2}S338 ${y-1} 360 ${y+1}V${h}H0z"/><path class="sb-t2" d="M0 ${y+80}C70 ${y+70} 130 ${y+86} 200 ${y+76}S310 ${y+72} 360 ${y+80}V${h}H0z"/>
-    ${gotes}${fil}${lit}<path class="sb-lin sb-mou" d="M0 14V${h-20}"/>${bs}
-    <path class="sb-m" d="M0 ${y+2}C40 ${y-3} 84 ${y+4} 130 ${y}S222 ${y-3} 268 ${y+2}S338 ${y-1} 360 ${y+1}"/>
-    <g class="sb-cur sb-mou"><circle cy="${y+2}" r="6"/></g>
-    <g class="sb-e">${eix}</g></svg>`}
+/* ---- On ha plogut: un mapa petit amb els litres per zones (les caselles de grid_wx.json) i els de cada lloc, i de quins dies són ---- */
+const PLU={dies:[7,15,30].includes(store.get('pluja'))?store.get('pluja'):15,tot:false,el:null,W:0,H:252};
+const ESGLAO=[2,10,20,30,45],BLAU=()=>matchMedia('(prefers-color-scheme:dark)').matches?[[45,82,118],[52,108,164],[78,146,212],[139,192,240],[214,234,253]]:[[190,217,241],[140,187,230],[84,146,209],[37,101,174],[16,56,115]];
+const wmx=(lng,k)=>(lng+180)/360*k,wmy=(lat,k)=>{const q=Math.sin(lat*Math.PI/180);return(.5-Math.log((1+q)/(1-q))/(4*Math.PI))*k};
+// litres d'un lloc entre dos dies; null si en falten massa per dir-ho
+const litres=(s,a,b)=>{let t=0,n=0;for(let d=a;d<=b;d++){const q=rainOn(s,d);if(q!=null){t+=q;n++}}return n>=(b-a+1)*.8?t:null};
+function plujaDies(){const g=GSITES&&GSITES[0]&&GSITES[0].ser.end,val=g!=null&&g>=TODAY-3&&GSITES[0].ser.start<=TODAY-PLU.dies,b=val?Math.min(TODAY,g):TODAY;return{val,a:b-PLU.dies+1,b}}
+function plujaVista(){const m=MINE(),W=PLU.W,H=PLU.H;let B;
+  if(PLU.tot)B=[40.52,.1,42.9,3.35];
+  else{const la=m.map(s=>s.lat).sort((a,b)=>a-b)[m.length>>1],lo=m.map(s=>s.lng).sort((a,b)=>a-b)[m.length>>1],p=m.filter(s=>distKm(la,lo,s.lat,s.lng)<70),q=p.length?p:m;
+    B=[Math.min(...q.map(s=>s.lat))-.27,Math.min(...q.map(s=>s.lng))-.36,Math.max(...q.map(s=>s.lat))+.27,Math.max(...q.map(s=>s.lng))+.36]}
+  // k: píxels de tot el món; el marc que ho encabeix, centrat
+  const k=Math.min(W/(wmx(B[3],1)-wmx(B[1],1)),H/(wmy(B[0],1)-wmy(B[2],1))),cx=(wmx(B[1],k)+wmx(B[3],k))/2,cy=(wmy(B[0],k)+wmy(B[2],k))/2;
+  return{k,x0:cx-W/2,y0:cy-H/2,xy:(la,lo)=>[wmx(lo,k)-(cx-W/2),wmy(la,k)-(cy-H/2)]}}
+function plujaFons(V){const z=Math.max(7,Math.min(13,Math.round(Math.log2(V.k/256)))),n=2**z,t=V.k/n;let o='';
+  for(let x=Math.floor(V.x0/t);x*t<V.x0+PLU.W;x++)for(let y=Math.floor(V.y0/t);y*t<V.y0+PLU.H;y++)o+=`<img src="https://geoserveis.icgc.cat/icc_mapesmultibase/noutm/wmts/topogris/GRID3857/${z}/${x}/${y}.png" alt="" onerror="this.remove()" style="left:${(x*t-V.x0).toFixed(1)}px;top:${(y*t-V.y0).toFixed(1)}px;width:${(t+.6).toFixed(1)}px">`;return o}
+// Cada punt: mitjana de les caselles del voltant (pes segons la distància). On no n'hi ha cap a menys de 13 km no es pinta res.
+function plujaTaca(c,V,P){const q=3,w=Math.ceil(PLU.W/q),h=Math.ceil(PLU.H/q),g=c.getContext('2d'),im=g.createImageData(c.width=w,c.height=h),C=BLAU();
+  const km=V.k*Math.cos(41.7*Math.PI/180)**-1/40075;   // píxels per km
+  const pts=(P.val?GSITES:[]).concat(P.val?MINE():[]).map(s=>[...V.xy(s.lat,s.lng),litres(s,P.a,P.b)]).filter(p=>p[2]!=null&&p[0]>-16*km&&p[0]<PLU.W+16*km&&p[1]>-16*km&&p[1]<PLU.H+16*km);
+  const R2=(13*km)**2,S2=2*(5.5*km)**2;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let a=0,b=0,m=1e9;for(const p of pts){const dx=p[0]-x*q,dy=p[1]-y*q,d=dx*dx+dy*dy;if(d<R2){const e=Math.exp(-d/S2);a+=e;b+=e*p[2];if(d<m)m=d}}
+    if(!a)continue;const v=b/a;let n=-1;while(n<4&&v>=ESGLAO[n+1])n++;if(n<0)continue;const i=(y*w+x)*4;im.data[i]=C[n][0];im.data[i+1]=C[n][1];im.data[i+2]=C[n][2];im.data[i+3]=255*Math.min(1,(1-m/R2)*3)}
+  g.putImageData(im,0,0)}
+// Els vostres llocs amb els litres; el bolet hi surt si el dia triat n'hi pot haver. Els noms no es trepitgen: es busca lloc a dalt, a baix o al costat
+let midaT=null;
+function plujaLlocs(){const el=PLU.el;if(!el||!PLU.V)return;const V=PLU.V,P=plujaDies(),pr=posaDia.ref;midaT=midaT||document.createElement('canvas').getContext('2d');midaT.font='700 13px "Bricolage Grotesque","Segoe UI",sans-serif';
+  const dins=MINE().map(s=>({s,p:V.xy(s.lat,s.lng),l:litres(s,P.a,P.b),v:dayV(s,diaSel)})).filter(o=>o.p[0]>4&&o.p[1]>4&&o.p[0]<PLU.W-4&&o.p[1]<PLU.H-4).sort((a,b)=>(b.s===pr)-(a.s===pr)||(b.v||0)-(a.v||0)||(b.l||0)-(a.l||0));
+  const ple=dins.map(o=>[o.p[0]-7,o.p[1]-7,14,14]),xoca=(q,j)=>ple.some((o,i)=>i!==j&&q[0]<o[0]+o[2]&&o[0]<q[0]+q[2]&&q[1]<o[1]+o[3]&&o[1]<q[1]+q[3]);let o='';
+  dins.forEach((d,j)=>{const lt=d.l==null?'':Math.round(d.l)+' l';let pos=null,nom=true;
+    for(nom of[true,false]){const w=(nom?midaT.measureText(d.s.name).width:0)+(lt?midaT.measureText(lt).width+(nom?6:0):0)+(d.v!=null?22:0)+20,x=d.p[0],y=d.p[1];if(!nom&&!lt)break;
+      for(const[X,Y]of[[x-w/2,y-38],[x-w/2,y+10],[x+11,y-14],[x-w-11,y-14]]){const q=[Math.max(6,Math.min(PLU.W-w-6,X)),Y,w,28];if(Y<6||Y+28>PLU.H-26||xoca(q,j))continue;pos=q;break}if(pos)break}
+    o+=`<i class="plu-p${d.v!=null?' si':''}" style="left:${d.p[0].toFixed(1)}px;top:${d.p[1].toFixed(1)}px"></i>`;
+    if(pos){ple.push(pos);o+=`<button class="plu-n" data-open="${d.s.id}" style="left:${pos[0].toFixed(1)}px;top:${(pos[1]-8).toFixed(1)}px" aria-label="${esc(d.s.name)}${lt?', '+Math.round(d.l)+' litres':''}"><span>${d.v!=null?spIcon(18,SP):''}${nom?`<b>${esc(d.s.name)}</b>`:''}${lt?`<em>${lt}</em>`:''}</span></button>`}});
+  el.querySelector('.plu-l').innerHTML=o}
+function plujaText(P){const s=posaDia.ref||MINE()[0];if(!s)return'';const l=litres(s,P.a,P.b),on=aLloc(s.name).replace(/<\/?em>/g,'');
+  if(l==null)return`Encara no sé quant ha plogut ${on}.`;let mx=null;for(let d=P.a;d<=P.b;d++){const r=rainOn(s,d);if(r!=null&&(!mx||r>mx.r))mx={d,r}}
+  let f=0;for(let d=TODAY+1;d<=TODAY+7;d++)f+=rainOn(s,d)||0;
+  return`${cap1(on)} ${l<1?'no ha plogut':`han caigut ${Math.round(l)} litres${mx&&mx.r>=1?`; el dia que més, ${wdl(mx.d)} ${D(mx.d).getUTCDate()} (${Math.round(mx.r)} l)`:''}`}. ${f>=1?`Els set dies que venen, uns ${Math.round(f)} més.`:'Els set dies que venen no hi ha pluja prevista.'}`}
+function pintaPluja(){const h=document.getElementById('plu');if(!h)return;
+  if(!PLU.el){PLU.el=document.createElement('div');PLU.el.className='plu-m';PLU.el.style.height=PLU.H+'px';PLU.el.innerHTML='<div class="plu-f"></div><canvas class="plu-c" aria-hidden="true"></canvas><div class="plu-l"></div><button class="plu-z" data-plutot></button><span class="plu-a">© ICGC · Open-Meteo</span>'}
+  const el=PLU.el;if(el.parentNode!==h)h.replaceChildren(el);const W=el.clientWidth;if(!W)return;PLU.W=W;
+  const P=plujaDies(),V=PLU.V=plujaVista(),kv=[W,V.k,V.x0,V.y0].map(q=>Math.round(q)).join();
+  if(PLU.kv!==kv){PLU.kv=kv;el.querySelector('.plu-f').innerHTML=plujaFons(V)}
+  plujaTaca(el.querySelector('.plu-c'),V,P);plujaLlocs();el.querySelector('.plu-z').textContent=PLU.tot?'A prop vostre':'Tot Catalunya';
+  document.getElementById('pludies').textContent=`del ${D(P.a).getUTCMonth()===D(P.b).getUTCMonth()?D(P.a).getUTCDate():fmt(P.a)} al ${fmt(P.b)}`;
+  document.getElementById('plutxt').textContent=plujaText(P)+(GWX&&!P.val?' El mapa de zones no està al dia.':'');
+  document.querySelectorAll('[data-plud]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.plud===PLU.dies))}
+const plujaHtml=()=>`<section class="plu" aria-label="On ha plogut"><div class="plu-h"><h2>On ha plogut</h2><span id="pludies"></span></div><div id="plu" style="min-height:${PLU.H}px"></div>
+  <div class="plu-e" aria-hidden="true">${['2','10','20','30','45 l'].map((t,i)=>`<i class="b${i}"></i><span>${i===4?'més de ':''}${t}</span>`).join('')}</div>
+  <p class="plu-t" id="plutxt"></p><div class="plu-d" role="group" aria-label="Quants dies de pluja">${[7,15,30].map(n=>`<button data-plud="${n}">${n} dies</button>`).join('')}</div></section>`;
+addEventListener('resize',()=>{if(screen==='llocs')pintaPluja()});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if(screen==='llocs')pintaPluja()});
 let diaSel=TODAY;
-function posaDia(d,mou){diaSel=Math.max(TODAY+SB.a,Math.min(TODAY+SB.b,d));const el=document.getElementById('sbdia');if(!el)return;
-  document.querySelectorAll('.sb-mou').forEach(c=>c.style.transform=`translateX(${SB.x(diaSel)}px)`);
-  document.querySelectorAll('.sb-b').forEach(b=>{const q=Math.abs(b.dataset.d-diaSel);b.classList.toggle('sel',!q);b.classList.toggle('prop',q===1)});
+function posaDia(d){diaSel=d;const el=document.getElementById('sbdia');if(!el)return;
   document.querySelectorAll('[data-dia]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.dia===diaSel));
-  const z=document.getElementById('sbz');if(z){z.setAttribute('aria-valuenow',diaSel-TODAY);z.setAttribute('aria-valuetext',diaLlarg(diaSel))}
   const list=MINE(),m=millors(list,diaSel),ref=posaDia.ref||list[0],r=rainOn(ref,diaSel),t=tempOn(ref,diaSel);
   const dia=diaSel<TODAY?cap1(wdl(diaSel))+' '+fmt(diaSel):diaLlarg(diaSel),aigua=r==null?'':r>=1?`${Math.round(r)} l ${diaSel>TODAY?'previstos':'de pluja'}`:diaSel>TODAY?'sense pluja prevista':'sense pluja';
   el.innerHTML=`<p class="dd-h"><b>${dia}</b><span>${[aigua,t!=null?Math.round(t)+' °C':''].filter(Boolean).join(' · ')}</span></p>
-    ${m.length?`<div class="dd-l">${m.slice(0,4).map(([s,v])=>`<button data-open="${s.id}">${nota(v)}${esc(s.name)}</button>`).join('')}</div>`:`<p class="dd-n">${diaSel<TODAY?'Cap lloc amb nota.':DADES.vell>NOSE?'No ho sé: falta la pluja dels últims dies.':'Cap lloc amb prou nota.'}</p>`}`}
-function sbLliga(){const z=document.getElementById('sbz');if(!z)return;const mou=e=>{const b=z.getBoundingClientRect(),k=Math.floor((e.clientX-b.left)/b.width*SB.n)+SB.a;if(TODAY+k!==diaSel)posaDia(TODAY+k)};
-  let on=false;z.onpointerdown=e=>{on=true;try{z.setPointerCapture(e.pointerId)}catch(_){}mou(e)};z.onpointermove=e=>{if(on)mou(e)};z.onpointerup=z.onpointercancel=()=>{on=false};
-  z.onkeydown=e=>{const k={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(k){e.preventDefault();posaDia(diaSel+k)}else if(e.key==='Home'){e.preventDefault();posaDia(TODAY)}}}
-
+    ${m.length?`<div class="dd-l">${m.slice(0,4).map(([s,v])=>`<button data-open="${s.id}">${nota(v)}${esc(s.name)}</button>`).join('')}</div>`:`<p class="dd-n">${diaSel<TODAY?'Cap lloc amb nota.':DADES.vell>NOSE?'No ho sé: falta la pluja dels últims dies.':'Cap lloc amb prou nota.'}</p>`}`;plujaLlocs()}
 const setmana=s=>{let o='';for(let d=TODAY;d<TODAY+7;d++){const q=dayV(s,d),wd=D(d).getUTCDay();o+=`<i class="${q!=null?'n-'+nNom(q):''}${wd===6||wd===0?' we':''}"><u>${d===TODAY?'avui':wdn(d)}</u><b>${q!=null?q:''}</b></i>`}return o};
 function filaLloc(s){const[w,why]=whenOf(s),tv=s.state==='go'?dayV(s,TODAY):null,lv=visits.filter(v=>v.site===s.id&&ofSp(v)).sort((a,b)=>b.d.localeCompare(a.d))[0];
   const te=[0,1,2,3,4,5,6].some(k=>dayV(s,TODAY+k)!=null);
@@ -424,11 +449,10 @@ function renderLlocs(){
   const peu=`${ultima()}<button class="planbtn" data-goplan><span><b>Boscos nous per al cap de setmana</b><span>On aparcar i què pentinar</span></span>${ico('dre',20)}</button><div class="estat" id="estat" role="status"></div>`;
   const llista=`<div class="llocs">${list.map(filaLloc).join('')}</div>`;
   el.innerHTML=`<div class="va"><div class="va-1">${cap}
-      <div class="sbw"><div class="sbz" id="sbz" role="slider" tabindex="0" aria-label="Dia" aria-valuemin="${SB.a}" aria-valuemax="${SB.b}" aria-valuenow="0">${sotabosc(list,ref,L0.site&&L0.site.win)}</div></div>
-      ${tria}<div class="dd" id="sbdia" aria-live="polite"></div></div>
+      ${tria}${plujaHtml()}<div class="dd" id="sbdia" aria-live="polite"></div></div>
      <div class="va-2"><h2 class="h2">${list.some(s=>s.state!=='wait')?'Els propers set dies':'Els vostres llocs'}</h2>${llista}
       ${list.some(s=>s.state!=='wait')?`<p class="foot"><span>Nota de 0 a 100</span><span><i class="k n-fluixa"></i>fluixa</span><span><i class="k n-normal"></i>normal</span><span><i class="k n-bona"></i>bona</span></p>`:''}${peu}</div></div>`;
-  sbLliga();posaDia(diaSel<TODAY||!renderLlocs.fet?(L0.day||TODAY):diaSel);renderLlocs.fet=true;
+  posaDia(diaSel<TODAY||!renderLlocs.fet?(L0.day||TODAY):diaSel);renderLlocs.fet=true;pintaPluja();if(!GWX)gridSites().then(()=>{if(screen==='llocs')pintaPluja()});
   pintaEstat()}
 
 // D'on surt el que es veu: de quan és la pluja, si s'està mirant, i si és massa vella per refiar-se'n
@@ -1824,6 +1848,8 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-gocotxe]')){cotxeObre();return}
   if(e.target.closest('[data-negre]')){negre();return}
   const ca=e.target.closest('[data-cotxeaqui]');if(ca){ca.disabled=true;ca.textContent='Mirant on ets…';fix(10,20000).then(f=>{if(f){cotxePosa(f);cFix=f;avis('Cotxe apuntat · ±'+f.acc+' m')}else avis("No s'ha pogut saber on ets. Mira que el mòbil deixi fer servir la ubicació.",'mal');if(screen==='cotxe')renderCotxe()});return}
+  const pq=e.target.closest('[data-plud]');if(pq){PLU.dies=+pq.dataset.plud;store.set('pluja',PLU.dies);pintaPluja();return}
+  if(e.target.closest('[data-plutot]')){PLU.tot=!PLU.tot;pintaPluja();return}
   const di=e.target.closest('[data-dia]');if(di){posaDia(+di.dataset.dia);return}
   const au=e.target.closest('[data-apunta]');if(au){const s=SITES.find(x=>x.id===au.dataset.apunta);if(!spOf(s).includes(SP))setSpecies(spOf(s).find(k=>SHOW.includes(k)));const now=new Date();openSite(s.id,'diari');form={d:dstr(TODAY),n:0,h:'',est:[],nota:''};renderFitxa();$('#s-fitxa .sheet').scrollIntoView({block:'start'});return}
   if(e.target.closest('[data-copiafes]')){copiaFes();return}
