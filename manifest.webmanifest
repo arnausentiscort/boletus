@@ -1,0 +1,17 @@
+{
+  "name": "Boletus",
+  "short_name": "Boletus",
+  "description": "Quan anar a buscar ceps, rovellons i altres bolets, amb la pluja de cada dia.",
+  "lang": "ca",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#26301B",
+  "theme_color": "#6B4218",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/logo.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

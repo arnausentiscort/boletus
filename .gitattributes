@@ -1,0 +1,2 @@
+# Dades tancades: són bytes, que el git no hi toqui els finals de línia
+data/t/** binary
